@@ -160,6 +160,7 @@ function StudentDashboard() {
       setLoading(false);
     }
   }, [studentId]);
+  
   const handleCourseClick = (courseId) => {
     navigate(`/course/${courseId}`);
   };
@@ -331,7 +332,7 @@ function StudentDashboard() {
                       <p>
                         Status: {exam.latestAttempt?.status || "not_started"}
                         {exam.latestAttempt?.startedAt
-                          ? ` · Started ${new Date(exam.latestAttempt.startedAt).toLocaleString()}`
+                          ? ` · Started ${new Date(exam.latestAttempt.startedAt).toLocaleString()}` 
                           : ""}
                       </p>
                     </div>
@@ -354,7 +355,7 @@ function StudentDashboard() {
                 className="btn-link"
                 onClick={() => navigate("/assignments")}
               >
-                View All →
+                View All → 
               </button>
             </div>
 
@@ -508,3 +509,4 @@ function StudentDashboard() {
 }
 
 export default StudentDashboard;
+

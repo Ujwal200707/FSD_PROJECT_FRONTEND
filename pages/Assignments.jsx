@@ -1,9 +1,9 @@
 import React, { useRef, useState } from "react";
 import Layout from "@components/layout/Layout";
-import { FaUpload } from "react-icons/fa";
+import { FaUpload, FaDownload } from "react-icons/fa";
 import { submitAssignment } from "../services/assignments";
 import { getCurrentUser } from "@utils/auth";
-import { getSubmissions } from "@utils/courses";
+import { getSubmissions, gradeSubmission } from "@utils/courses";
 import "./Assignments.css";
 
 const Assignments = () => {
@@ -13,10 +13,10 @@ const Assignments = () => {
   const [message, setMessage] = useState("");
   const [selectedAssignmentId, setSelectedAssignmentId] = useState(null);
   const [submittedIds, setSubmittedIds] = useState([]);
+  const [grades, setGrades] = useState({}); // ✅ NEW
 
   const fileInputRef = useRef(null);
 
-  // ✅ FIXED ARRAY (COMMAs ADDED)
   const assignments = [
     { id: 1, title: "React Assignment", description: "Build a React App" },
     { id: 2, title: "Java Assignment", description: "Create Spring Boot API" },
@@ -32,8 +32,8 @@ const Assignments = () => {
 
   const role = currentUser?.role ? String(currentUser.role).toLowerCase() : "student";
 
-  // build submission counts per assignment (local storage / mock data)
   const submissions = getSubmissions();
+
   const submissionCounts = submissions.reduce((acc, s) => {
     const key = String(s.assignmentId);
     acc[key] = (acc[key] || 0) + 1;
@@ -53,23 +53,28 @@ const Assignments = () => {
       setUploading(true);
       setMessage("");
 
-      await submitAssignment(
-        selectedAssignmentId,
-        file,
-        currentUser?.username
-      );
+      await submitAssignment(selectedAssignmentId, file, currentUser?.username);
 
       setSubmittedIds((prev) => [...prev, selectedAssignmentId]);
       setMessage("Submitted successfully ✅");
-
     } catch (err) {
-      console.error(err);
       setMessage("Submission failed ❌");
     } finally {
       setUploading(false);
       setSelectedAssignmentId(null);
       e.target.value = "";
     }
+  };
+
+  const handleGrade = (submissionId) => {
+    const grade = grades[submissionId];
+    if (!grade) {
+      setMessage("Enter grade ❌");
+      return;
+    }
+
+    gradeSubmission(submissionId, grade, "");
+    setMessage("Graded successfully ✅");
   };
 
   return (
@@ -87,28 +92,78 @@ const Assignments = () => {
         />
 
         <div className="assignment-list">
-          {assignments.map((a) => (
-            <div key={a.id} className="assignment-card">
-              <h3>{a.title}</h3>
-              <p>{a.description}</p>
+          {assignments.map((a) => {
 
-              {submittedIds.includes(a.id) ? (
-                <span className="submitted">✔ Submitted</span>
-              ) : (
-                role === "student" ? (
-                  <button
-                    onClick={() => handleUploadClick(a.id)}
-                    disabled={uploading}
-                    className="submit-btn"
-                  >
-                    <FaUpload /> {uploading ? "Uploading..." : "Submit"}
-                  </button>
+            const assignmentSubmissions = submissions.filter(
+              (s) => String(s.assignmentId) === String(a.id)
+            );
+
+            return (
+              <div key={a.id} className="assignment-card">
+                <h3>{a.title}</h3>
+                <p>{a.description}</p>
+
+                {/* STUDENT VIEW */}
+                {role === "student" ? (
+                  submittedIds.includes(a.id) ? (
+                    <span className="submitted">✔ Submitted</span>
+                  ) : (
+                    <button
+                      onClick={() => handleUploadClick(a.id)}
+                      disabled={uploading}
+                      className="submit-btn"
+                    >
+                      <FaUpload /> {uploading ? "Uploading..." : "Submit"}
+                    </button>
+                  )
                 ) : (
-                  <div style={{ color: '#6b7280', fontSize: '0.95rem' }}>{(submissionCounts[String(a.id)] || 0) + ' submissions'}</div>
-                )
-              )}
-            </div>
-          ))}
+                  <>
+                    {/* TEACHER VIEW */}
+                    <div style={{ color: '#6b7280' }}>
+                      {assignmentSubmissions.length} submissions
+                    </div>
+
+                    {/* ✅ SHOW SUBMISSIONS */}
+                    {assignmentSubmissions.map((s) => (
+                      <div key={s.id} style={{ marginTop: "10px", borderTop: "1px solid #ddd", paddingTop: "10px" }}>
+
+                        <p><b>{s.studentName}</b></p>
+
+                        {/* DOWNLOAD */}
+                        <a
+                          href={s.fileUrl || s.file}
+                          download
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <FaDownload /> Download
+                        </a>
+
+                        {/* GRADE INPUT */}
+                        <input
+                          type="number"
+                          placeholder="Marks"
+                          value={grades[s.id] || ""}
+                          onChange={(e) =>
+                            setGrades({
+                              ...grades,
+                              [s.id]: e.target.value,
+                            })
+                          }
+                        />
+
+                        {/* SUBMIT */}
+                        <button onClick={() => handleGrade(s.id)}>
+                          Submit Grade
+                        </button>
+
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </Layout>
